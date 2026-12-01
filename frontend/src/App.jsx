@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import axios from "axios";
+import { solveLock } from "./solver/bfs";
 // TODO:
 // If a rule exists, it should not be possible to create the same rule!
 // If two sliders have a dependency, it should not be possible to create a different dependency for the same sliders! (same/opposite)
@@ -57,35 +57,31 @@ function App() {
 
 
   const [errorMessage, setErrorMessage] = useState(null);
-  const API_URL = process.env.REACT_APP_API_URL || "http://localhost:8000";
 
-  async function sendLock() {
-    setIsSolving(true);
-    setResult(null);
-    try {
-      const response = await axios.post(`${API_URL}/lock_input`, {
-        lock_state: { start_lock_state: lockState },
-        lock_config: { start_lock_config: lockConfig },
-      });
+    function sendLock() {
+      setIsSolving(true);
+      setResult(null);
+      setErrorMessage(null);
 
-      if (!response.data.solution) {
-        setErrorMessage("No solutions found!");
-      } else {
-        setErrorMessage(null)
-        setResult(response.data);
-      }
+      // setTimeout lets React render "Solving..." before BFS runs
+      setTimeout(() => {
+        try {
+          const data = solveLock(lockState, lockConfig);
 
-    } catch(error) {
-      if (error.response && error.response.data && error.response.data.detail) {
-        setErrorMessage(`Error: ${error.response.data.detail}`);
-      } else {
-        setErrorMessage("An unexpected error occurred while trying to solve the lock :(");
-      }
-      console.error("Error sending data to API:", error);
-    } finally {
-      setIsSolving(false)
+          if (!data.solution) {
+            setErrorMessage("No solutions found!");
+          } else {
+            setErrorMessage(null);
+            setResult(data);
+          }
+        } catch (error) {
+          setErrorMessage(`Error: ${error.message}`);
+          console.error("Error solving lock:", error);
+        } finally {
+          setIsSolving(false);
+        }
+      }, 0);
     }
-  }
   
   useEffect(() => {
     const baseConfig = {
